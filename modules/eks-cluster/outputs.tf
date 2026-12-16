@@ -25,3 +25,8 @@ output "kubernetes_version" {
 output "oidc_issuer_url" {
   value = aws_eks_cluster.eks.identity[0].oidc[0].issuer
 }
+
+output "cluster_security_group_id" {
+  description = "Security group EKS puts on the control plane and managed nodes. Use it to let the cluster reach a database."
+  value       = aws_eks_cluster.eks.vpc_config[0].cluster_security_group_id
+}
