@@ -7,11 +7,12 @@ variable "vpc_id" {
 }
 
 variable "routes" {
-  description = "Set gateway_id (internet gateway) or nat_gateway_id on each route, not both."
+  description = "Set exactly one of gateway_id (internet gateway), nat_gateway_id and vpc_peering_connection_id on each route. Leave routes empty to manage them with the route module instead."
   type = list(object({
-    cidr_block     = string
-    gateway_id     = optional(string)
-    nat_gateway_id = optional(string)
+    cidr_block                = string
+    gateway_id                = optional(string)
+    nat_gateway_id            = optional(string)
+    vpc_peering_connection_id = optional(string)
   }))
   default = []
 }

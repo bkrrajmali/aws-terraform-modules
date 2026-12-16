@@ -5,4 +5,6 @@ resource "aws_route" "this" {
   destination_cidr_block = var.destination_cidr_block
   gateway_id             = var.internet_gateway_id
   nat_gateway_id         = var.nat_gateway_id
+
+  vpc_peering_connection_id = var.vpc_peering_connection_id
 }

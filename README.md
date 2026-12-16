@@ -23,6 +23,8 @@ module "vpc" {
 | `route-table` | Route table, its routes and subnet associations |
 | `route` | One route in an existing route table |
 | `route-table-association` | Links one subnet to a route table |
+| `vpc-peering` | Private connection between two VPCs |
+| `security-group-custom` | Only the inbound rules you list, all outbound |
 | `security-group` | SSH from one CIDR, HTTP from anywhere, all outbound |
 
 ## IAM
@@ -31,6 +33,7 @@ module "vpc" {
 |---|---|
 | `iam-role` | Role with managed policies attached |
 | `iam-oidc-provider` | OIDC identity provider |
+| `iam-instance-profile` | Lets an EC2 instance use a role |
 | `irsa-role` | Role that only the given Kubernetes service accounts can assume |
 | `github-actions-deploy-role` | Deploy role for one repo and branch: ECR push, plus an EKS access entry |
 
@@ -50,6 +53,12 @@ module "vpc" {
 | `eks-addon` | One add-on, with optional IRSA role and settings |
 | `eks-access-entry` | Cluster access for one IAM user or role |
 | `ecr` | Repository, with optional lifecycle policy |
+
+## Database
+
+| Module | Creates |
+|---|---|
+| `rds` | Private, encrypted PostgreSQL that only one security group can reach. Needs Terraform 1.11+ |
 
 See [terraform-aws-eks-platform](https://github.com/bkrrajmali/terraform-aws-eks-platform) for how they fit together.
 
