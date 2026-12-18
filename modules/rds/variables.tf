@@ -33,13 +33,30 @@ variable "vpc_id" {
 }
 
 variable "subnet_ids" {
-  description = "Private subnets in at least two availability zones."
+  description = "Subnets in at least two availability zones: private ones, or public ones when publicly_accessible is true."
   type        = list(string)
 }
 
 variable "allowed_security_group_id" {
   description = "The only security group that may connect, e.g. module eks-cluster output cluster_security_group_id."
   type        = string
+}
+
+variable "publicly_accessible" {
+  description = "true gives the database a public address. Needs public subnet_ids and allowed_cidr_blocks."
+  type        = bool
+  default     = false
+}
+
+variable "allowed_cidr_blocks" {
+  description = "Extra IPv4 ranges that may connect on 5432, e.g. [\"203.0.113.10/32\"]. Keep them as narrow as possible."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.allowed_cidr_blocks : can(cidrnetmask(c)) && c != "0.0.0.0/0"])
+    error_message = "Each entry must be an IPv4 CIDR such as 203.0.113.10/32, and 0.0.0.0/0 is not allowed."
+  }
 }
 
 variable "multi_az" {

@@ -1,9 +1,17 @@
-# One private PostgreSQL instance, its security group and its password.
+# One PostgreSQL instance, its security group and its password.
+# Private by default; set publicly_accessible and allowed_cidr_blocks to reach
+# it from outside the VPC (then pass public subnets).
 
 resource "aws_db_subnet_group" "db" {
-  name       = var.name
+  # A separate group for public subnets: switching creates the new group first,
+  # the database moves into it, then the old group is removed.
+  name       = var.publicly_accessible ? "${var.name}-public" : var.name
   subnet_ids = var.subnet_ids
   tags       = var.tags
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # ---------- Who may connect ----------
@@ -26,6 +34,18 @@ resource "aws_vpc_security_group_ingress_rule" "postgres" {
   from_port                    = 5432
   to_port                      = 5432
   ip_protocol                  = "tcp"
+}
+
+# Optional: PostgreSQL from fixed IP ranges, e.g. your desktop's public IP /32
+resource "aws_vpc_security_group_ingress_rule" "postgres_cidr" {
+  for_each = toset(var.allowed_cidr_blocks)
+
+  security_group_id = aws_security_group.db.id
+  description       = "PostgreSQL from ${each.value}"
+  cidr_ipv4         = each.value
+  from_port         = 5432
+  to_port           = 5432
+  ip_protocol       = "tcp"
 }
 
 # ---------- Password: created once, kept only in Secrets Manager ----------
@@ -76,7 +96,7 @@ resource "aws_db_instance" "db" {
 
   db_subnet_group_name   = aws_db_subnet_group.db.name
   vpc_security_group_ids = [aws_security_group.db.id]
-  publicly_accessible    = false
+  publicly_accessible    = var.publicly_accessible
   multi_az               = var.multi_az
 
   backup_retention_period   = var.backup_retention_period

@@ -58,7 +58,7 @@ module "vpc" {
 
 | Module | Creates |
 |---|---|
-| `rds` | Private, encrypted PostgreSQL that only one security group can reach. Needs Terraform 1.11+ |
+| `rds` | Encrypted PostgreSQL that one security group can reach. Private by default; `publicly_accessible` plus `allowed_cidr_blocks` open it to fixed IPs. Needs Terraform 1.11+ |
 
 See [terraform-aws-eks-platform](https://github.com/bkrrajmali/terraform-aws-eks-platform) for how they fit together.
 
