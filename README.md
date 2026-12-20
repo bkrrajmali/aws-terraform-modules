@@ -60,6 +60,26 @@ module "vpc" {
 |---|---|
 | `rds` | Encrypted PostgreSQL that one security group can reach. Private by default; `publicly_accessible` plus `allowed_cidr_blocks` open it to fixed IPs. Needs Terraform 1.11+ |
 
+Optional settings, all off by default:
+
+- `rds`: `iam_database_authentication_enabled`, `monitoring_interval` (Enhanced Monitoring; creates its role unless `monitoring_role_arn` is given), `performance_insights_enabled` + `performance_insights_retention_period`, `database_insights_mode`, `enabled_cloudwatch_logs_exports`, `parameters` (creates a parameter group), `max_allocated_storage`, `deletion_protection`. New outputs: `identifier`, `arn`, `resource_id`, `parameter_group_name`, `monitoring_role_arn`.
+- `eks-cluster`: `enabled_cluster_log_types`, `cluster_log_retention_days` (creates the log group with that retention), `public_access_cidrs`.
+
+```hcl
+module "rds" {
+  source = "git::https://github.com/bkrrajmali/aws-terraform-modules.git//modules/rds?ref=v1.3.0"
+  # ...required inputs...
+  iam_database_authentication_enabled = true
+  monitoring_interval                 = 60
+  performance_insights_enabled        = true
+  database_insights_mode              = "standard"
+  enabled_cloudwatch_logs_exports     = ["postgresql", "upgrade"]
+  parameters = {
+    log_min_duration_statement = { value = "1000" }
+  }
+}
+```
+
 See [terraform-aws-eks-platform](https://github.com/bkrrajmali/terraform-aws-eks-platform) for how they fit together.
 
 ## Releasing a change

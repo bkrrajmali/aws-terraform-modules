@@ -76,6 +76,62 @@ ephemeral "aws_secretsmanager_secret_version" "db" {
   secret_id = aws_secretsmanager_secret_version.db.secret_id
 }
 
+# ---------- Optional: parameter group ----------
+
+resource "aws_db_parameter_group" "db" {
+  count = length(var.parameters) > 0 ? 1 : 0
+
+  name_prefix = "${var.name}-"
+  family      = "postgres${split(".", var.engine_version)[0]}"
+  description = "Parameters for ${var.name}"
+  tags        = var.tags
+
+  dynamic "parameter" {
+    for_each = var.parameters
+
+    content {
+      name         = parameter.key
+      value        = parameter.value.value
+      apply_method = parameter.value.apply_method
+    }
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+# ---------- Optional: Enhanced Monitoring role ----------
+# Created only when monitoring_interval > 0 and no monitoring_role_arn is given.
+
+locals {
+  create_monitoring_role = var.monitoring_interval > 0 && var.monitoring_role_arn == null
+}
+
+resource "aws_iam_role" "monitoring" {
+  count = local.create_monitoring_role ? 1 : 0
+
+  name_prefix = "${substr(var.name, 0, 20)}-rds-mon-"
+  tags        = var.tags
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "monitoring.rds.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "monitoring" {
+  count = local.create_monitoring_role ? 1 : 0
+
+  role       = aws_iam_role.monitoring[0].name
+  policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
+}
+
+data "aws_partition" "current" {}
+
 # ---------- Database ----------
 
 resource "aws_db_instance" "db" {
@@ -90,17 +146,31 @@ resource "aws_db_instance" "db" {
   password_wo         = jsondecode(ephemeral.aws_secretsmanager_secret_version.db.secret_string).password
   password_wo_version = aws_secretsmanager_secret_version.db.secret_string_wo_version
 
-  allocated_storage = var.allocated_storage
-  storage_type      = "gp3"
-  storage_encrypted = true
+  allocated_storage     = var.allocated_storage
+  max_allocated_storage = var.max_allocated_storage
+  storage_type          = "gp3"
+  storage_encrypted     = true
 
   db_subnet_group_name   = aws_db_subnet_group.db.name
   vpc_security_group_ids = [aws_security_group.db.id]
   publicly_accessible    = var.publicly_accessible
   multi_az               = var.multi_az
+  parameter_group_name   = length(var.parameters) > 0 ? aws_db_parameter_group.db[0].name : null
+
+  # ---------- Optional observability and access settings (all off by default) ----------
+  iam_database_authentication_enabled   = var.iam_database_authentication_enabled
+  monitoring_interval                   = var.monitoring_interval
+  monitoring_role_arn                   = var.monitoring_interval > 0 ? coalesce(var.monitoring_role_arn, try(aws_iam_role.monitoring[0].arn, null)) : null
+  performance_insights_enabled          = var.performance_insights_enabled
+  performance_insights_retention_period = var.performance_insights_enabled ? var.performance_insights_retention_period : null
+  database_insights_mode                = var.database_insights_mode
+  enabled_cloudwatch_logs_exports       = var.enabled_cloudwatch_logs_exports
+  deletion_protection                   = var.deletion_protection
 
   backup_retention_period   = var.backup_retention_period
   skip_final_snapshot       = var.skip_final_snapshot
   final_snapshot_identifier = var.skip_final_snapshot ? null : "${var.name}-final"
   apply_immediately         = true
+
+  depends_on = [aws_iam_role_policy_attachment.monitoring]
 }
