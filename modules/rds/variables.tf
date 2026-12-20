@@ -93,3 +93,80 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+# ---------- Optional: storage, protection, parameters ----------
+
+variable "max_allocated_storage" {
+  description = "Upper limit in GiB for storage autoscaling. null turns autoscaling off."
+  type        = number
+  default     = null
+}
+
+variable "deletion_protection" {
+  description = "true blocks deleting the database until it is turned off again."
+  type        = bool
+  default     = false
+}
+
+variable "parameters" {
+  description = "PostgreSQL parameters, e.g. { log_min_duration_statement = { value = \"1000\" } }. Non-empty creates a parameter group. apply_method: immediate (dynamic parameters) or pending-reboot (static ones)."
+  type = map(object({
+    value        = string
+    apply_method = optional(string, "immediate")
+  }))
+  default = {}
+}
+
+# ---------- Optional: access and observability ----------
+
+variable "iam_database_authentication_enabled" {
+  description = "true lets database users log in with short-lived IAM tokens (GRANT rds_iam TO <user>)."
+  type        = bool
+  default     = false
+}
+
+variable "monitoring_interval" {
+  description = "Enhanced Monitoring interval in seconds: 0 (off), 1, 5, 10, 15, 30 or 60."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = contains([0, 1, 5, 10, 15, 30, 60], var.monitoring_interval)
+    error_message = "monitoring_interval must be one of 0, 1, 5, 10, 15, 30, 60."
+  }
+}
+
+variable "monitoring_role_arn" {
+  description = "Existing Enhanced Monitoring role. null with monitoring_interval > 0 creates one."
+  type        = string
+  default     = null
+}
+
+variable "performance_insights_enabled" {
+  description = "true turns on Performance Insights (needed for Database Insights and the DBLoad metrics)."
+  type        = bool
+  default     = false
+}
+
+variable "performance_insights_retention_period" {
+  description = "Days to keep Performance Insights data: 7 (free tier) or 465 (needed for Database Insights advanced)."
+  type        = number
+  default     = 7
+}
+
+variable "database_insights_mode" {
+  description = "null (leave as AWS default), standard or advanced. advanced costs extra and needs performance_insights_enabled with 465 days retention."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.database_insights_mode == null || contains(["standard", "advanced"], coalesce(var.database_insights_mode, "x"))
+    error_message = "database_insights_mode must be null, standard or advanced."
+  }
+}
+
+variable "enabled_cloudwatch_logs_exports" {
+  description = "Logs to send to CloudWatch Logs, e.g. [\"postgresql\", \"upgrade\"]. Create the log groups /aws/rds/instance/<name>/<log> first to control retention."
+  type        = list(string)
+  default     = []
+}

@@ -31,3 +31,26 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "public_access_cidrs" {
+  description = "CIDRs allowed to reach the public API endpoint, e.g. [\"203.0.113.10/32\"]. Ignored when endpoint_public_access is false."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
+variable "enabled_cluster_log_types" {
+  description = "Control-plane logs to send to CloudWatch: api, audit, authenticator, controllerManager, scheduler. [] turns logging off."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for t in var.enabled_cluster_log_types : contains(["api", "audit", "authenticator", "controllerManager", "scheduler"], t)])
+    error_message = "Allowed log types: api, audit, authenticator, controllerManager, scheduler."
+  }
+}
+
+variable "cluster_log_retention_days" {
+  description = "Retention for /aws/eks/<cluster>/cluster when logs are enabled. null leaves the log group to EKS (never expires)."
+  type        = number
+  default     = null
+}
