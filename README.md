@@ -54,6 +54,50 @@ module "vpc" {
 | `eks-access-entry` | Cluster access for one IAM user or role |
 | `ecr` | Repository, with optional lifecycle policy |
 
+## Monitoring and logging
+
+| Module | Creates |
+|---|---|
+| `cloudwatch-logging` | Log groups with retention, saved Logs Insights queries, log-based metrics (metric filters) |
+| `cloudwatch-monitoring` | SNS topic + email subscriptions (or an existing topic), metric alarms, composite alarms, a dashboard, X-Ray sampling rules |
+
+```hcl
+module "logging" {
+  source = "git::https://github.com/bkrrajmali/aws-terraform-modules.git//modules/cloudwatch-logging?ref=v1.3.0"
+
+  log_groups = {
+    app = { name = "/myapp/app", retention_in_days = 14 }
+  }
+  query_definitions = {
+    errors = { name = "myapp/errors", log_group_keys = ["app"], query = "filter level = \"ERROR\" | sort @timestamp desc" }
+  }
+  metric_filters = {
+    myapp-errors = { log_group_key = "app", pattern = "{ $.level = \"ERROR\" }", metric_name = "ErrorLogs", metric_namespace = "MyApp" }
+  }
+}
+
+module "monitoring" {
+  source = "git::https://github.com/bkrrajmali/aws-terraform-modules.git//modules/cloudwatch-monitoring?ref=v1.3.0"
+
+  name         = "myapp"                  # alarms: myapp-<key>, topic: myapp-alarms, dashboard: myapp
+  alarm_emails = ["ops@example.com"]
+  metric_alarms = {
+    cpu-high = {
+      namespace = "AWS/EC2", metric_name = "CPUUtilization", dimensions = { InstanceId = "i-0123" }
+      comparison_operator = "GreaterThanThreshold", threshold = 80, period = 300
+    }
+  }
+  composite_alarms = {
+    down = { alarm_rule = "ALARM(\"myapp-cpu-high\")" }
+  }
+  dashboard_widgets = [
+    { type = "alarm", x = 0, y = 0, width = 24, height = 3, properties = { title = "Alarms", alarms = "__ALARMS__" } },
+  ]
+}
+```
+
+`"__ALARMS__"` anywhere in `dashboard_widgets` is replaced with the ARNs of the module's own alarms, so a dashboard can show its alarm status without a dependency cycle.
+
 ## Database
 
 | Module | Creates |
